@@ -94,6 +94,9 @@ print("Hello World")`
     return () => clearTimeout(saveTimeoutRef.current);
   }, [codeMap[selectedLang]]);
 
+  const pollTimerRef = useRef(null);
+  useEffect(() => () => clearTimeout(pollTimerRef.current), []);
+
   const handleRun = async () => {
     const code = codeMap[selectedLang];
     if (!code.trim()) return setOutput("❌ Code is empty");
@@ -128,6 +131,40 @@ print("Hello World")`
     }
   };
 
+    const pollSubmission = async (id, attempt = 0) => {
+    try {
+      const res = await authFetch(`${import.meta.env.VITE_API_URL}/problems/submissions/${id}`);
+      if (!res.ok) throw new Error("poll failed");
+      const data = await res.json();
+
+      if (data.status === "COMPLETED" || data.status === "FAILED") {
+        setOutput(data.output || (data.passed != null ? `Passed ${data.passed}/${data.total} test cases` : ""));
+        setTime(data.timeUsed || null);
+        setMemory(data.memoryUsed || null);
+        setVerdict(data.verdict || "");
+        setIsLoading(false);
+        setLoadingType(null);
+        return;
+      }
+
+      if (attempt >= 120) {
+        setOutput("❌ Timed out waiting for result");
+        setVerdict("");
+        setIsLoading(false);
+        setLoadingType(null);
+        return;
+      }
+
+      setVerdict(data.status === "RUNNING" ? "⚙️ Running..." : "⏳ Queued...");
+      pollTimerRef.current = setTimeout(() => pollSubmission(id, attempt + 1), 700);
+    } catch {
+      setOutput("❌ Server error");
+      setVerdict("");
+      setIsLoading(false);
+      setLoadingType(null);
+    }
+  };
+
   const handleSubmit = async () => {
     const code = codeMap[selectedLang];
     if (!code.trim()) return setOutput("❌ Code is empty");
@@ -141,21 +178,24 @@ print("Hello World")`
     authFetch(`${import.meta.env.VITE_API_URL}/code/save`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug, language: selectedLang, code }),
+      body: JSON.stringify({ language: selectedLang, code, slug }),
     });
-    try {
+        try {
       const res = await authFetch(`${import.meta.env.VITE_API_URL}/problems/submit`, {
         method: "POST",
         body: JSON.stringify({ language: selectedLang, code, slug, email: authUser?.email }),
       });
       const data = await res.json();
-      setOutput(data.output || (data.passed !== undefined ? `Passed ${data.passed}/${data.total} test cases` : ""));
-      setTime(data.timeUsed || null);
-      setMemory(data.memoryUsed || null);
-      setVerdict(data.verdict || "");
+      if (!res.ok || !data.submissionId) {
+        setOutput(data.error ? `❌ ${data.error}` : "❌ Submission failed");
+        setIsLoading(false);
+        setLoadingType(null);
+        return;
+      }
+      setVerdict("⏳ Queued...");
+      pollSubmission(data.submissionId);
     } catch {
       setOutput("❌ Server error");
-    } finally {
       setIsLoading(false);
       setLoadingType(null);
     }

@@ -1,26 +1,22 @@
 package com.karthikd.server.controller;
 
 import com.karthikd.server.entity.Problem;
-import com.karthikd.server.entity.TestCase;
-import com.karthikd.server.entity.User;
-import com.karthikd.server.entity.UserProblem;
+import com.karthikd.server.entity.Submission;
 import com.karthikd.server.repository.ProblemRepository;
-import com.karthikd.server.repository.UserProblemRepository;
-import com.karthikd.server.repository.UserRepository;
+import com.karthikd.server.repository.SubmissionRepository;
 import com.karthikd.server.service.CodeExecutionService;
-import com.karthikd.server.util.CppExecutor;
-import com.karthikd.server.util.JavaExecutor;
-import com.karthikd.server.util.PythonExecutor;
+import com.karthikd.server.service.SubmissionService;
 import com.karthikd.server.util.FileUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.karthikd.server.repository.UserRepository;
+import org.springframework.security.core.Authentication;
 
-import java.io.File;
-import java.util.Arrays;
-import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import static com.karthikd.server.util.CodeWrapper.wrap;
 
@@ -36,10 +32,13 @@ public class CodeExecutionController {
     private ProblemRepository problemRepository;
 
     @Autowired
-    private UserRepository userRepository;
+    private SubmissionService submissionService;
 
     @Autowired
-    private UserProblemRepository userProblemRepository;
+    private SubmissionRepository submissionRepository;
+
+    @Autowired
+    private UserRepository userRepository;
 
     // RUN — single test case, unchanged
     @PostMapping("/run")
@@ -96,107 +95,52 @@ public class CodeExecutionController {
         }
     }
 
-    // SUBMIT — batch execution for all languages
+    // SUBMIT — saves as QUEUED, returns immediately
     @PostMapping("/submit")
-    public Map<String, Object> submitCode(@RequestBody Map<String, String> request) throws Exception {
-
-        String code = request.get("code");
-        String language = request.get("language");
-        String slug = request.get("slug");
-        String email = request.get("email");
-
-        Problem problem = problemRepository.findBySlug(slug);
-        if (problem == null) return Map.of("verdict", "❌ Problem not found");
-
-        List<TestCase> testCases = problem.getHiddenTestCases();
-        int total = testCases.size();
-        int passed = 0;
-
-        String finalCode = switch (language) {
-            case "python" -> wrap(code, "python", slug);
-            case "cpp"    -> wrap(code, "cpp", slug);
-            case "java"   -> wrap(code, "java", slug);
-            default       -> code;
-        };
-
-        String identifier = email + "_" + slug + "_" + language + "_" + UUID.randomUUID();
-
+    public ResponseEntity<Map<String, Object>> submitCode(@RequestBody Map<String, String> request,
+                                                          Authentication authentication) {
+        String email = authentication.getName();
+        if (userRepository.findByEmail(email).isEmpty()) {
+            return ResponseEntity.status(401).body(Map.of("error", "User not found"));
+        }
         try {
-            // Normalize inputs once
-            List<String> inputs = testCases.stream()
-                    .map(tc -> tc.getInput().endsWith("\n") ? tc.getInput() : tc.getInput() + "\n")
-                    .collect(Collectors.toList());
+            Submission sub = submissionService.submit(
+                    email,
+                    request.get("slug"),
+                    request.get("language"),
+                    request.get("code"));
 
-            // COMPILE ONCE + BATCH RUN — one container startup for all test cases
-            List<String> results = switch (language) {
-                case "cpp" -> {
-                    long t1 = System.currentTimeMillis();
-                    Object compiled = executionService.compile("cpp", finalCode, identifier);
-                    System.out.println("COMPILE TIME: " + (System.currentTimeMillis() - t1) + "ms");
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("submissionId", sub.getId());
+            body.put("status", sub.getStatus().name());
+            return ResponseEntity.accepted().body(body);
 
-                    long t2 = System.currentTimeMillis();
-                    List<String> r = CppExecutor.runAllTestCases((File) compiled, inputs, identifier);
-                    System.out.println("RUN ALL TIME: " + (System.currentTimeMillis() - t2) + "ms");
-                    yield r;
-                }
-                case "java" -> {
-                    Object compiled = executionService.compile("java", finalCode, identifier);
-                    yield JavaExecutor.runAllTestCases((File) compiled, inputs, identifier);
-                }
-                case "python" -> PythonExecutor.runAllTestCases(finalCode, inputs, identifier);
-                default -> throw new IllegalArgumentException("Unsupported language");
-            };
-
-            // EVALUATE
-            for (int i = 0; i < testCases.size(); i++) {
-                String raw = results.get(i);
-                TestCase test = testCases.get(i);
-
-                String output = extractBetween(raw, "OUTPUT_START", "OUTPUT_END").trim();
-                long timeUsed = parseLong(extractAfter(raw, "TIME:"), "ms");
-                long memoryUsed = parseLong(extractAfter(raw, "MEMORY:"), "KB");
-
-                if (timeUsed < 0 || timeUsed > 3000) {
-                    return Map.of(
-                            "verdict", "❌ Time Limit Exceeded at test case " + (i + 1),
-                            "passed", passed, "total", total
-                    );
-                }
-
-                if (memoryUsed > 0 && memoryUsed > 262144) {
-                    return Map.of(
-                            "verdict", "❌ Memory Limit Exceeded at test case " + (i + 1),
-                            "passed", passed, "total", total
-                    );
-                }
-
-                List<String> outTokens = Arrays.stream(output.trim().split("\\s+"))
-                        .filter(s -> !s.isEmpty()).toList();
-                List<String> expTokens = Arrays.stream(test.getExpectedOutput().trim().split("\\s+"))
-                        .filter(s -> !s.isEmpty()).toList();
-
-                if (!outTokens.equals(expTokens)) {
-                    return Map.of(
-                            "verdict", "❌ Wrong Answer at test case " + (i + 1),
-                            "passed", passed, "total", total
-                    );
-                }
-
-                passed++;
-            }
-
-        } finally {
-            FileUtil.cleanupDirectory(identifier);
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(404).body(Map.of("error", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
+    }
 
-        // Save accepted
-        if (passed == total) {
-            User user = userRepository.findByEmail(email).orElseThrow();
-            userProblemRepository.findByUserAndProblem(user, problem)
-                    .orElseGet(() -> userProblemRepository.save(new UserProblem(user, problem, true)));
-        }
-
-        return Map.of("verdict", "✅ Accepted", "passed", passed, "total", total);
+    // SUBMISSION STATUS — only the owner can read it
+    @GetMapping("/submissions/{id}")
+    public ResponseEntity<Map<String, Object>> getSubmission(@PathVariable Long id,
+                                                             Authentication authentication) {
+        return submissionRepository.findById(id)
+                .filter(sub -> sub.getUserEmail().equals(authentication.getName()))
+                .map(sub -> {
+                    Map<String, Object> body = new LinkedHashMap<>();
+                    body.put("submissionId", sub.getId());
+                    body.put("status", sub.getStatus().name());
+                    body.put("verdict", sub.getVerdict());
+                    body.put("output", sub.getOutput());
+                    body.put("passed", sub.getPassed());
+                    body.put("total", sub.getTotal());
+                    body.put("timeUsed", sub.getTimeMs() == null ? null : sub.getTimeMs() + "ms");
+                    body.put("memoryUsed", sub.getMemoryKb() == null ? null : sub.getMemoryKb() + "KB");
+                    return ResponseEntity.ok(body);
+                })
+                .orElseGet(() -> ResponseEntity.status(404).body(Map.of("error", "Submission not found")));
     }
 
     // AI DEBUG — unchanged
@@ -214,19 +158,6 @@ public class CodeExecutionController {
             e.printStackTrace();
             return Map.of("response", "⚠️ AI failed: " + e.getMessage());
         }
-    }
-
-    private String extractBetween(String text, String startMarker, String endMarker) {
-        int start = text.indexOf(startMarker);
-        int end = text.indexOf(endMarker);
-        if (start == -1 || end == -1 || end < start) return "Unknown";
-        return text.substring(start + startMarker.length(), end).trim();
-    }
-
-    private String extractAfter(String text, String marker) {
-        int start = text.indexOf(marker);
-        if (start == -1) return "Unknown";
-        return text.substring(start + marker.length()).split("\n")[0].trim();
     }
 
     private long parseLong(String value, String suffix) {

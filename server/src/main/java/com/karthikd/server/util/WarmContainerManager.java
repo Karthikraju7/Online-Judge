@@ -20,9 +20,12 @@ public class WarmContainerManager {
     private static final String JAVA_IMAGE   = "judge-java";
     private static final String PYTHON_IMAGE = "judge-python";
 
-    private static final String CPP_NAME    = "judge_warm_cpp";
-    private static final String JAVA_NAME   = "judge_warm_java";
-    private static final String PYTHON_NAME = "judge_warm_python";
+    private static final String WORKER_ID   = envOr("JUDGE_WORKER_ID", "w1");
+    private static final int SLOT_COUNT    = Integer.parseInt(envOr("JUDGE_EXEC_SLOTS", "2"));
+
+    private static final String CPP_NAME    = "judge_warm_cpp_" + WORKER_ID;
+    private static final String JAVA_NAME   = "judge_warm_java_" + WORKER_ID;
+    private static final String PYTHON_NAME = "judge_warm_python_" + WORKER_ID;
 
     private static final String HOST_CODES_DIR = "codes";
     private static final String CONTAINER_WORK_DIR = "/code";
@@ -32,11 +35,16 @@ public class WarmContainerManager {
     private static final String SKIPPED = "OUTPUT_START\nSkipped\nOUTPUT_END\nTIME:0ms\nMEMORY:0KB";
 
     private static final Object[] LOCKS = { new Object(), new Object(), new Object() };
-    private static final Semaphore[] SLOTS = { new Semaphore(2), new Semaphore(2), new Semaphore(2) };
-
+    private static final Semaphore[] SLOTS = {
+            new Semaphore(SLOT_COUNT), new Semaphore(SLOT_COUNT), new Semaphore(SLOT_COUNT) };
     private static volatile String cppContainerId    = null;
     private static volatile String javaContainerId   = null;
     private static volatile String pythonContainerId = null;
+
+    private static String envOr(String key, String fallback) {
+        String v = System.getenv(key);
+        return (v == null || v.isBlank()) ? fallback : v.trim();
+    }
 
     // Lifecycle
 

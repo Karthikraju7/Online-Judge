@@ -13,6 +13,7 @@ import com.karthikd.server.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import jakarta.transaction.Transactional;
+import org.springframework.cache.annotation.CacheEvict;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -30,6 +31,7 @@ public class ProblemServiceImpl implements ProblemService{
     private UserProblemRepository userProblemRepository;
 
     @Override
+    @CacheEvict(cacheNames = {"problemPublic", "judgeCases"}, key = "#request.slug")
     public Problem addProblem(AddProblemRequest request) {
         Problem problem = new Problem();
         problem.setTitle(request.getTitle()); // for all this dto->entity mapping we can use "MapStruct"
@@ -76,6 +78,7 @@ public class ProblemServiceImpl implements ProblemService{
     }
 
     @Override
+    @CacheEvict(cacheNames = {"problemPublic", "judgeCases"}, key = "#request.slug")
     public String addFullProblem(AddProblemRequest request) {
         Problem problem = new Problem();
         problem.setTitle(request.getTitle());
@@ -108,6 +111,7 @@ public class ProblemServiceImpl implements ProblemService{
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {"problemPublic", "judgeCases"}, key = "#slug")
     public String updateProblem(String slug, AddProblemRequest request) {
         Problem existing = problemRepository.findBySlug(slug);
         if (existing == null) {

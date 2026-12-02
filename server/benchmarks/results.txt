@@ -1,0 +1,28 @@
+[A-memory] concurrency  1: accepted 20/20 | submit API median 45 ms p95 72 ms | end-to-end median 3536 ms p95 4329 ms | throughput 0.28 submissions/s
+[A-memory] concurrency  5: accepted 20/20 | submit API median 49 ms p95 79 ms | end-to-end median 6742 ms p95 11770 ms | throughput 0.62 submissions/s
+[A-memory] concurrency 10: accepted 20/20 | submit API median 42 ms p95 54 ms | end-to-end median 13627 ms p95 18837 ms | throughput 0.62 submissions/s
+[A-memory] concurrency 10: accepted 20/20 | submit API median 54 ms p95 79 ms | end-to-end median 13392 ms p95 18768 ms | throughput 0.62 submissions/s
+[A-memory] concurrency 10: accepted 20/20 | submit API median 45 ms p95 52 ms | end-to-end median 13824 ms p95 19149 ms | throughput 0.61 submissions/s
+
+[B-kafka] concurrency  1: accepted 20/20 | submit API median 51 ms p95 75 ms | end-to-end median 3945 ms p95 4309 ms | throughput 0.26 submissions/s
+[B-kafka] concurrency  5: accepted 20/20 | submit API median 59 ms p95 159 ms | end-to-end median 7506 ms p95 12204 ms | throughput 0.59 submissions/s
+[B-kafka] concurrency 10: accepted 20/20 | submit API median 50 ms p95 77 ms | end-to-end median 14365 ms p95 19306 ms | throughput 0.60 submissions/s
+[B-kafka] concurrency 10: accepted 20/20 | submit API median 41 ms p95 66 ms | end-to-end median 14452 ms p95 17381 ms | throughput 0.61 submissions/s
+[B-kafka] concurrency 10: accepted 20/20 | submit API median 48 ms p95 54 ms | end-to-end median 15419 ms p95 16524 ms | throughput 0.62 submissions/s
+
+[C-kafka-slots3] concurrency  1: accepted 20/20 | submit API median 47 ms p95 63 ms | end-to-end median 3613 ms p95 4350 ms | throughput 0.27 submissions/s
+[C-kafka-slots3] concurrency  5: accepted 20/20 | submit API median 37 ms p95 54 ms | end-to-end median 11679 ms p95 13050 ms | throughput 0.46 submissions/s
+[C-kafka-slots3] concurrency 10: accepted 20/20 | submit API median 39 ms p95 546 ms | end-to-end median 15187 ms p95 22012 ms | throughput 0.53 submissions/s
+[C-kafka-slots3] concurrency 10: accepted 20/20 | submit API median 47 ms p95 66 ms | end-to-end median 15067 ms p95 20254 ms | throughput 0.59 submissions/s
+[C-kafka-slots3] concurrency 10: accepted 20/20 | submit API median 50 ms p95 64 ms | end-to-end median 14939 ms p95 20035 ms | throughput 0.59 submissions/s
+
+[D-3-instances] concurrency  1: accepted 20/20 | submit API median 59 ms p95 84 ms | end-to-end median 3620 ms p95 4377 ms | throughput 0.27 submissions/s
+[D-3-instances] concurrency  5: accepted 20/20 | submit API median 48 ms p95 84 ms | end-to-end median 6752 ms p95 8090 ms | throughput 0.79 submissions/s
+[D-3-instances] concurrency 10: accepted 20/20 | submit API median 49 ms p95 113 ms | end-to-end median 10178 ms p95 13572 ms | throughput 0.83 submissions/s
+[D-3-instances] concurrency 10: accepted 20/20 | submit API median 40 ms p95 50 ms | end-to-end median 10617 ms p95 14125 ms | throughput 0.82 submissions/s
+[D-3-instances] concurrency 10: accepted 20/20 | submit API median 40 ms p95 51 ms | end-to-end median 10640 ms p95 14169 ms | throughput 0.83 submissions/s
+
+[redis-on] GET /problems/two-sum x300: median 22.0 ms | mean 21.9 ms | p95 36.1 ms
+
+[redis-off] GET /problems/two-sum x300: median 30.9 ms | mean 26.6 ms | p95 37.1 ms
+
