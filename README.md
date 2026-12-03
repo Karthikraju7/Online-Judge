@@ -78,7 +78,7 @@ Tested on a laptop with 6 CPU cores and 16 GB RAM, using C++ Two Sum with 18 hid
 | 3 workers (3 instances) | 0.83 submissions/s | 10.6 s |
  
 - Submit API responds in about **45 ms** (median), no matter how busy the workers are.
-- Judging one submission takes about **3.5 s** (compile + 18 test cases).
+- Judging one submission takes about **3 s** (compile + 18 test cases).
 - Warm container vs fresh container: **211 ms vs 626 ms** per run (about 3x faster).
 - Redis: fetching a problem went from **30.9 ms to 22.0 ms** (median).
 - Kafka alone does not make a single process faster. The gain comes from running more workers.
